@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<title>Minku’s Triangle Maze – Day 1 Final</title>
+<style>
+  :root{
+    --bg1:#0f0f0f;
+    --bg2:#2a0f0f;
+    --text:#fff;
+    --muted:#d8d8d8;
+    --accent:#ffd54a;
+    --base:#b71c1c;
+    --baseDark:#6d0f0f;
+    --ring:#d32f2f;
+    --ringStroke:#a31616;
+    --goal:#ffd54a;
+  }
+  *{ box-sizing:border-box; }
+  body{
+    margin:0; min-height:100vh;
+    display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(circle at 20% 10%, #3a1515 0%, var(--bg1) 35%, var(--bg2) 100%);
+    font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;
+    color:var(--text);
+    overflow:hidden;
+  }
+  .wrap{ width:min(680px, 96vw); display:flex; flex-direction:column; gap:10px; align-items:center; position:relative; }
+  .hud{
+    width:100%; display:flex; align-items:center; justify-content:space-between; gap:10px;
+    padding:8px 10px; border-radius:14px; background:rgba(0,0,0,.35);
+    border:1px solid rgba(255,255,255,.08); backdrop-filter: blur(8px);
+  }
+  .hud .left,.hud .right{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .badge{
+    display:flex; align-items:center; gap:8px; padding:6px 10px; border-radius:999px;
+    background:rgba(0,0,0,.35); border:1px solid rgba(255,255,255,.08);
+    font-size:12px; color:var(--muted);
+  }
+  button{
+    appearance:none; border:none; cursor:pointer; border-radius:12px; padding:10px 12px;
+    font-weight:800; background:var(--accent); color:#111;
+  }
+  button.secondary{ background:rgba(255,255,255,.08); color:var(--text); border:1px solid rgba(255,255,255,.12); font-weight:700; }
+  canvas{
+    width:min(680px, 96vw);
+    height:min(680px, 96vw);
+    max-width:680px;
+    max-height:680px;
+    border-radius:18px;
+    border:4px solid rgba(255,255,255,.08);
+    background:transparent;
+    touch-action:none;
+  }
+  .tiltFallback{
+    width:100%; padding:10px 12px; border-radius:14px; background:rgba(0,0,0,.35);
+    border:1px solid rgba(255,255,255,.08); color:var(--muted);
+    display:none; gap:12px; flex-wrap:wrap;
+  }
+  .slider{ flex:1 1 240px; min-width:220px; display:flex; align-items:center; gap:10px; font-size:13px; }
+  input[type="range"]{ width:100%; }
+
+  .overlay{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:14px; z-index:10; }
+  .card{
+    width:min(560px,95%);
+    background:rgba(0,0,0,.58);
+    border:1px solid rgba(255,255,255,.12);
+    border-radius:20px;
+    padding:16px;
+    backdrop-filter: blur(10px);
+    box-shadow:0 16px 60px rgba(0,0,0,.55);
+  }
+  .titleRow{ display:flex; align-items:center; gap:12px; margin-bottom:10px; }
+  .minku{ width:68px; height:68px; border-radius:16px; object-fit:cover; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.12); }
+  h1{ margin:0; font-size:22px; line-height:1.1; }
+  .sub{ margin:4px 0 0; color:var(--muted); font-size:13px; }
+  .note{ font-size:12px; color:#cfcfcf; line-height:1.35; opacity:.95; }
+  .row{ display:flex; gap:10px; flex-wrap:wrap; justify-content:space-between; align-items:center; }
+  .hidden{ display:none !important; }
+
+  .banner{
+    position:absolute;
+    left:10px; right:10px; top:70px;
+    padding:10px 12px;
+    border-radius:14px;
+    font-weight:900;
+    text-align:center;
+    z-index:20;
+    display:none;
+    border:1px solid rgba(255,255,255,.12);
+    background:rgba(0,0,0,.45);
+  }
+  .banner.pass{ display:block; color:#b7ffb7; }
+  .banner.fail{ display:block; color:#ffb7b7; }
+  .banner.run{ display:block; color:#ffeaa6; }
+
+  .tuner{
+    position:absolute;
+    right:10px;
+    top:132px;
+    width:170px;
+    padding:10px;
+    border-radius:14px;
+    background:rgba(0,0,0,.35);
+    border:1px solid rgba(255,255,255,.10);
+    backdrop-filter: blur(8px);
+    color:var(--muted);
+    font-size:12px;
+    z-index:6;
+  }
+  .tunerTitle{font-weight:900;color:#fff;margin-bottom:6px}
+  .tRow{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+  .tLab{display:flex;justify-content:space-between;align-items:center}
+  .tuner input[type="range"]{width:100%}
+  @media (max-width:520px){
+    .tuner{right:6px; top:138px; width:150px}
+  }
+
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="hud">
+    <div class="left">
+      <div class="badge" id="statusBadge">🎯 Balls in center: 0/4</div>
+      <div class="badge" id="levelBadge">Triangle • 4 Balls • 4 Rings</div>
+    </div>
+    <div class="right">
+      <button class="secondary" id="soundBtn">Sound: ON</button>
+      <button class="secondary" id="resetBtn">Reset</button>
+      <button class="secondary" id="homeBtn">Home</button>
+    </div>
+  </div>
+
+  <div class="tiltFallback" id="tiltFallback">
+    <div class="slider"><span>Tilt X</span><input id="tiltXSlider" type="range" min="-35" max="35" value="0"></div>
+    <div class="slider"><span>Tilt Y</span><input id="tiltYSlider" type="range" min="-35" max="35" value="0"></div>
+  </div>
+
+  <div class="banner" id="testBanner"></div>
+
+  <canvas id="mazeCanvas" width="800" height="800"></canvas>
+
+  <div class="tuner" id="tuner">
+    <div class="tunerTitle">Tune</div>
+    <div class="tRow">
+      <div class="tLab">Chamfer</div>
+      <input id="chamferMult" type="range" min="1" max="8" step="0.25" value="4.5" />
+    </div>
+    <div class="tRow">
+      <div class="tLab">Ring gap</div>
+      <input id="gapDiamMult" type="range" min="1.2" max="2.5" step="0.05" value="2.0" />
+    </div>
+    <div class="tRow">
+      <div class="tLab">Wall</div>
+      <input id="wallMult" type="range" min="0.55" max="1.10" step="0.05" value="0.80" />
+    </div>
+    <div class="tRow">
+      <div class="tLab">Ball</div>
+      <input id="ballMult" type="range" min="0.85" max="1.15" step="0.01" value="1.00" />
+    </div>
+  </div>
+
+
+  <div class="overlay" id="startOverlay">
+    <div class="card">
+      <div class="titleRow">
+        <img class="minku" src="minku.png" alt="Minku" onerror="this.style.display='none'" />
+        <div>
+          <h1>Minku’s Triangle Maze</h1>
+          <div class="sub">Day 1 Final • 4 balls • 4 rings • loose goal • spread start</div>
+        </div>
+      </div>
+      <div class="note">
+        Goal: get <b>all 4 balls</b> into the center at the same time. Balls are not frozen in the goal.
+        <br/>Cutout order (spiral): <b>bottom → right → left → bottom</b>.
+      </div>
+      <div class="row" style="margin-top:12px;">
+        <div class="note">Auto test: open with <b>?test=1</b> (runs 20s and shows PASS/FAIL).</div>
+        <button id="startBtn">Start</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<audio id="rollingAudio" loop preload="auto">
+  <source src="https://freesound.org/data/previews/341/341695_6247466-lq.mp3" type="audio/mpeg">
+</audio>
+<audio id="winAudio" preload="auto">
+  <source src="https://freesound.org/data/previews/320/320655_5260876-lq.mp3" type="audio/mpeg">
+</audio>
+<audio id="clapAudio" preload="auto">
+  <source src="https://freesound.org/data/previews/476/476178_8042742-lq.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+(() => {
+  const canvas = document.getElementById('mazeCanvas');
+  const ctx = canvas.getContext('2d');
+  const center = { x: 400, y: 400 };
+
+  const startOverlay = document.getElementById('startOverlay');
+  const startBtn = document.getElementById('startBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const homeBtn = document.getElementById('homeBtn');
+  const soundBtn = document.getElementById('soundBtn');
+  const statusBadge = document.getElementById('statusBadge');
+  const testBanner = document.getElementById('testBanner');
+
+  const tiltFallback = document.getElementById('tiltFallback');
+  const tiltXSlider = document.getElementById('tiltXSlider');
+  const tiltYSlider = document.getElementById('tiltYSlider');
+
+  const chamferMultEl = document.getElementById('chamferMult');
+  const gapDiamMultEl = document.getElementById('gapDiamMult');
+  const wallMultEl = document.getElementById('wallMult');
+  const ballMultEl = document.getElementById('ballMult');
+
+  const rollingAudio = document.getElementById('rollingAudio');
+  const winAudio = document.getElementById('winAudio');
+  const clapAudio = document.getElementById('clapAudio');
+
+  const TAU = Math.PI * 2;
+
+  function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+
+  // Seeded RNG (repeatable in auto-test)
+  let __seed = 123456789;
+  function setSeed(s){ __seed = (s >>> 0) || 1; }
+  function rand01(){
+    let x = __seed;
+    x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+    __seed = x >>> 0;
+    return __seed / 4294967296;
+  }
+
+  function closestPointSeg(px, py, ax, ay, bx, by){
+    const abx = bx-ax, aby = by-ay;
+    const apx = px-ax, apy = py-ay;
+    const ab2 = abx*abx + aby*aby;
+    const t = ab2 > 1e-9 ? clamp((apx*abx + apy*aby)/ab2, 0, 1) : 0;
+    return { x: ax + abx*t, y: ay + aby*t };
+  }
+
+  function pointInPoly(x, y, poly){
+    let inside = false;
+    for (let i=0, j=poly.length-1; i<poly.length; j=i++){
+      const xi=poly[i].x, yi=poly[i].y;
+      const xj=poly[j].x, yj=poly[j].y;
+      const intersect = ((yi>y) !== (yj>y)) && (x < (xj-xi)*(y-yi)/(yj-yi+1e-12) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  // HiDPI canvas
+  function resizeCanvasToCSS(){
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    const size = Math.floor(Math.min(rect.width, rect.height));
+    canvas.width = Math.floor(size * dpr);
+    canvas.height = Math.floor(size * dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    center.x = rect.width/2;
+    center.y = rect.height/2;
+  }
+
+  // Tilt
+  let tiltX=0, tiltY=0, tiltAvailable=false;
+  let overrideTilt = null;
+  function getTilt(){
+    if (overrideTilt) return overrideTilt;
+    return { x: tiltX, y: tiltY };
+  }
+
+  function setupTilt(){
+    function showFallback(show){ tiltFallback.style.display = show ? 'flex' : 'none'; }
+    window.addEventListener('deviceorientation', (e) => {
+      if (typeof e.gamma === 'number' && typeof e.beta === 'number'){
+        tiltX = clamp(e.gamma, -35, 35);
+        tiltY = clamp(e.beta, -35, 35);
+        tiltAvailable = true;
+        showFallback(false);
+      }
+    }, { passive:true });
+
+    tiltXSlider.addEventListener('input', () => { if(!tiltAvailable) tiltX = parseFloat(tiltXSlider.value); });
+    tiltYSlider.addEventListener('input', () => { if(!tiltAvailable) tiltY = parseFloat(tiltYSlider.value); });
+    setTimeout(() => { if(!tiltAvailable) showFallback(true); }, 900);
+  }
+
+  // Audio
+  let soundOn = true;
+  let rollingWasPlaying = false;
+  function safePlay(a){ if(!soundOn) return; const p=a.play(); if(p?.catch) p.catch(()=>{}); }
+  function safePause(a){ try{ a.pause(); }catch(e){} }
+
+  soundBtn.addEventListener('click', () => {
+    soundOn = !soundOn;
+    soundBtn.textContent = `Sound: ${soundOn ? 'ON' : 'OFF'}`;
+    if (!soundOn){
+      safePause(rollingAudio); rollingAudio.currentTime = 0; rollingWasPlaying = false;
+      safePause(winAudio); winAudio.currentTime = 0;
+      safePause(clapAudio); clapAudio.currentTime = 0;
+    }
+  });
+
+  // Physics constants (toy feel)
+  let friction = 0.9915;
+  let tiltStrength = 1.25;
+  let bounce = 0.90;
+  let maxSpeed = 28;
+  const stepsPerFrame = 4;
+
+  // Maze/balls
+  const LEVEL = { sides: 3, rings: 4, balls: 4 };
+  let ballRadius = 12;
+  let goalRadius = 50; // loose goal
+
+  let ringSegments = [];
+  let ringRadii = [];     // for deep progress
+  let outerPoly = [];     // for wall-cross check
+  let balls = [];
+
+  function polygonVertices(sides, radius, rotation){
+    const verts = [];
+    for (let i=0;i<sides;i++){
+      const a = rotation + i*(TAU/sides);
+      verts.push({ x: center.x + Math.cos(a)*radius, y: center.y + Math.sin(a)*radius });
+    }
+    return verts;
+  }
+
+
+function _unit(dx, dy){
+  const L = Math.hypot(dx, dy) || 1;
+  return { x: dx / L, y: dy / L, L };
+}
+function _normAngle(a){
+  const t = Math.PI*2;
+  a = (a % t + t) % t;
+  return a;
+}
+function _shortDelta(a1, a2){
+  const t = Math.PI*2;
+  let d = (a2 - a1) % t;
+  if (d > Math.PI) d -= t;
+  if (d < -Math.PI) d += t;
+  return d;
+}
+
+// Build a chamfered triangle ring as thick line segments.
+// Instead of curved fillets, we "cut" each corner with a flat face (chamfer).
+// This avoids corner pinching and is simpler + very toy-like.
+function chamferTriangleRingSegments(vertexR, rotation, chamferD, thickness, openEdge, gapLen, cornerMargin){
+  const V = polygonVertices(3, vertexR, rotation);
+
+  // For each vertex i, compute cut points on incoming/outgoing edges
+  const cutIn = [];   // point on edge (V[i-1] -> V[i]) near V[i]
+  const cutOut = [];  // point on edge (V[i] -> V[i+1]) near V[i]
+  for(let i=0;i<3;i++){
+    const prev = V[(i+2)%3];
+    const cur  = V[i];
+    const next = V[(i+1)%3];
+
+    // incoming: direction from cur to prev
+    let dx1 = prev.x - cur.x, dy1 = prev.y - cur.y;
+    let l1 = Math.hypot(dx1,dy1) || 1;
+    dx1 /= l1; dy1 /= l1;
+
+    // outgoing: direction from cur to next
+    let dx2 = next.x - cur.x, dy2 = next.y - cur.y;
+    let l2 = Math.hypot(dx2,dy2) || 1;
+    dx2 /= l2; dy2 /= l2;
+
+    cutIn[i]  = { x: cur.x + dx1*chamferD, y: cur.y + dy1*chamferD };
+    cutOut[i] = { x: cur.x + dx2*chamferD, y: cur.y + dy2*chamferD };
+  }
+
+  const segs = [];
+
+  // For each edge i: from vertex i to i+1, the usable centerline segment is:
+  // A = cutOut[i]  (leave vertex i)
+  // B = cutIn[i+1] (approach vertex i+1)
+  for(let i=0;i<3;i++){
+    const A = cutOut[i];
+    const B = cutIn[(i+1)%3];
+
+    // Edge segment (possibly with opening)
+    if(i !== openEdge){
+      segs.push({ ax:A.x, ay:A.y, bx:B.x, by:B.y, thickness });
+    } else {
+      // Create opening by splitting edge into two segments, leaving a middle gap.
+      const dx = B.x - A.x, dy = B.y - A.y;
+      const L = Math.hypot(dx,dy) || 1;
+      const ux = dx / L, uy = dy / L;
+
+      // Keep a safe margin from both ends (corners/chamfers)
+      const maxGap = Math.max(0, L - 2*cornerMargin);
+      const actualGap = Math.min(gapLen, maxGap);
+      const keep = (L - actualGap) / 2;
+
+      const p1 = { x: A.x + ux*keep, y: A.y + uy*keep };
+      const p2 = { x: B.x - ux*keep, y: B.y - uy*keep };
+
+      // left piece
+      segs.push({ ax:A.x, ay:A.y, bx:p1.x, by:p1.y, thickness });
+      // right piece
+      segs.push({ ax:p2.x, ay:p2.y, bx:B.x, by:B.y, thickness });
+    }
+
+    // Chamfer face at the next vertex: cutIn[next] -> cutOut[next]
+    const k = (i+1)%3;
+    segs.push({ ax:cutIn[k].x, ay:cutIn[k].y, bx:cutOut[k].x, by:cutOut[k].y, thickness });
+  }
+
+  return segs;
+}
+
+
+
+  // Spiral openings: bottom -> right -> left -> bottom
+  // With rotation -PI/2, triangle vertices: V0 top, V1 bottom-left, V2 bottom-right
+  // edges: 0 = left (V0->V1), 1 = bottom (V1->V2), 2 = right (V2->V0)
+  const OPEN_EDGE_SEQ = [1, 2, 0, 1];
+
+  function buildTriangleMaze(viewSize, seed){
+  setSeed(seed);
+
+  ringSegments = [];
+  ringRadii = [];
+
+  ballRadius = clamp(viewSize * 0.020, 9, 14);
+
+// === Tunable geometry (safe defaults) ===
+const ballMult = clamp(parseFloat(document.getElementById('ballMult')?.value || '1.0'), 0.85, 1.15);
+ballRadius = ballRadius * ballMult;
+
+const clearance = ballRadius * 0.70; // C = 0.7R (your standard)
+
+// Wall thickness factor (thinner wall reduces visual overlap and rubbing)
+const wallMult = clamp(parseFloat(document.getElementById('wallMult')?.value || '0.80'), 0.55, 1.10);
+const thickness = clamp(ballRadius * wallMult, ballRadius*0.50, ballRadius*1.25); // T
+
+// Space between rings (SPACE BETWEEN WALLS). You asked: 2× ball diameter.
+const gapDiamMult = clamp(parseFloat(document.getElementById('gapDiamMult')?.value || '2.0'), 1.2, 2.5);
+const gap = (2 * ballRadius) * gapDiamMult; // G = (ball diameter) * mult  (default mult=2 => 2×diam)
+
+  // Loose goal (fits 4 balls comfortably, not locking)
+  goalRadius = (ballRadius * 4.0) * 0.70 + ballRadius * 2.0;
+
+  const outerPad = ballRadius*2.9 + 22;
+  let outerVertexR = viewSize/2 - outerPad;
+
+  const rings = LEVEL.rings; // 4
+  const pitch = gap + thickness; // centerline-to-centerline spacing
+
+  // Ensure inner ring still has room around goal
+  const minInner = goalRadius + ballRadius*2.2 + thickness;
+  const innerVertexR = outerVertexR - (rings-1)*pitch;
+  if(innerVertexR < minInner){
+    // shrink to fit (keep rules, scale overall radius down)
+    outerVertexR += (minInner - innerVertexR);
+    outerVertexR = Math.max(outerVertexR, minInner + (rings-1)*pitch);
+  }
+
+  const baseRot = -Math.PI/2;
+
+  // Outer boundary polygon for wall-cross check (single boundary only)
+  outerPoly = polygonVertices(3, outerVertexR + thickness*0.85, baseRot);
+
+  // Cutout sizing: triangle needs generous opening
+  // Keep cutout away from corners so entry isn't pinched.
+  const cornerMargin = (ballRadius + clearance) + thickness*0.55; // safe lead-in from each corner
+  const reqGap = (2*ballRadius + thickness) + clearance;          // guaranteed passable
+
+  for(let ri=0; ri<rings; ri++){
+    const vertexR = outerVertexR - ri*pitch;
+    ringRadii.push(vertexR);
+
+    const openEdge = OPEN_EDGE_SEQ[ri] ?? (ri % 3);
+    // Corner relief via chamfer (flat junction)
+    const chamferMult = clamp(parseFloat(document.getElementById('chamferMult')?.value || '4.5'), 1, 6);
+    const chamferDRaw = (ballRadius + clearance) * chamferMult;
+    // Avoid self-intersection: keep chamfer under ~35% of edge length
+    let chamferD = chamferDRaw;
+
+    // compute straight edge length (between tangent points) roughly by sampling vertices
+    const V = polygonVertices(3, vertexR, baseRot);
+    const edgeLen = Math.hypot(V[1].x - V[0].x, V[1].y - V[0].y);
+    chamferD = clamp(chamferD, (ballRadius+clearance)*0.8, edgeLen*0.35);
+
+    const fracGap = edgeLen * 0.55;
+    const gapLen = clamp(Math.max(reqGap, fracGap), reqGap, edgeLen * 0.78);
+
+    const segs = chamferTriangleRingSegments(vertexR, baseRot, chamferD, thickness, openEdge, gapLen, cornerMargin);
+    ringSegments.push(...segs);
+  }
+
+  // Add ONE outer boundary wall (thicker)
+  const boundaryThick = thickness + ballRadius*1.05;
+  for(let i=0;i<outerPoly.length;i++){
+    const a = outerPoly[i];
+    const b = outerPoly[(i+1)%outerPoly.length];
+    ringSegments.push({ ax:a.x, ay:a.y, bx:b.x, by:b.y, thickness: boundaryThick, isBoundary:true });
+  }
+
+  return { thickness };
+}
+
+  function spawnBallsSpread(viewSize, seed){
+    setSeed(seed ^ 0x9e3779b9);
+    balls = [];
+
+    // Build a safe spawn poly (slightly inset so balls don't start touching walls)
+    const inset = ballRadius*2.3;
+    const baseRot = -Math.PI/2;
+
+    // We reuse outer radius estimate from ringRadii[0]
+    const outerR = ringRadii[0] ?? (viewSize/2 - (ballRadius*2.8 + 20));
+    const spawnPoly = polygonVertices(3, outerR - inset, baseRot);
+
+    // Spread: attempt to place balls at roughly different angles, but always inside poly
+    const targetAngles = [0, TAU/4, TAU/2, 3*TAU/4];
+
+    for (let i=0;i<LEVEL.balls;i++){
+      let placed = false;
+      for (let t=0; t<600 && !placed; t++){
+        // biased sample around target angle
+        const a = targetAngles[i] + (rand01()*2 - 1) * 0.55;
+        // sample radius, then slightly jitter
+        const r = (0.35 + 0.22*rand01()) * (outerR - inset);
+        const x = center.x + Math.cos(a) * r;
+        const y = center.y + Math.sin(a) * r;
+
+        if (!pointInPoly(x, y, spawnPoly)) continue;
+        // avoid too close to center
+        if (Math.hypot(x-center.x, y-center.y) < goalRadius + ballRadius*5) continue;
+
+        // avoid overlap
+        let ok = true;
+        for (const b of balls){
+          if (Math.hypot(x-b.x, y-b.y) < ballRadius*2.25){ ok = false; break; }
+        }
+        if (!ok) continue;
+
+        balls.push({
+          x, y,
+          vx:0, vy:0,
+          color:`hsl(${(i*360/LEVEL.balls)|0},85%,55%)`
+        });
+        placed = true;
+      }
+    }
+
+    // safety fallback
+    if (balls.length !== LEVEL.balls){
+      balls = [];
+      const r = (outerR - inset) * 0.45;
+      for (let i=0;i<LEVEL.balls;i++){
+        const a = targetAngles[i];
+        balls.push({ x:center.x + Math.cos(a)*r, y:center.y + Math.sin(a)*r, vx:0, vy:0,
+          color:`hsl(${(i*360/LEVEL.balls)|0},85%,55%)` });
+      }
+    }
+  }
+
+  function resolveBallBall(b1, b2){
+    const dx = b2.x-b1.x, dy = b2.y-b1.y;
+    const d = Math.hypot(dx,dy);
+    const minD = ballRadius*2;
+    if (d <= 1e-6 || d >= minD) return;
+
+    const nx = dx/d, ny = dy/d;
+    const overlap = minD - d;
+    const push = overlap*0.5;
+    b1.x -= nx*push; b1.y -= ny*push;
+    b2.x += nx*push; b2.y += ny*push;
+
+    const rvx = b2.vx-b1.vx, rvy = b2.vy-b1.vy;
+    const rel = rvx*nx + rvy*ny;
+    if (rel > 0) return;
+
+    const e = 0.88;
+    const j = -(1+e)*rel/2;
+    b1.vx -= j*nx; b1.vy -= j*ny;
+    b2.vx += j*nx; b2.vy += j*ny;
+  }
+
+  function resolveBallSegment(ball, seg){
+    const p = closestPointSeg(ball.x, ball.y, seg.ax, seg.ay, seg.bx, seg.by);
+    const dx = ball.x - p.x;
+    const dy = ball.y - p.y;
+    const d = Math.hypot(dx,dy);
+    const minD = ballRadius + seg.thickness*0.5;
+    if (d < 1e-6 || d >= minD) return;
+
+    const nx = dx/d, ny = dy/d;
+    const overlap = minD - d;
+    ball.x += nx*overlap;
+    ball.y += ny*overlap;
+
+    const vDotN = ball.vx*nx + ball.vy*ny;
+    ball.vx = (ball.vx - 2*vDotN*nx) * bounce;
+    ball.vy = (ball.vy - 2*vDotN*ny) * bounce;
+  }
+
+  function ballsInGoal(){
+    let inside = 0;
+    for (const b of balls){
+      if (Math.hypot(b.x-center.x, b.y-center.y) <= (goalRadius - ballRadius*0.05)) inside++;
+    }
+    return inside;
+  }
+
+  // Draw (flat toy look)
+  function drawBase(viewSize){
+    ctx.clearRect(0,0,viewSize,viewSize);
+    const g = ctx.createRadialGradient(center.x, center.y, viewSize*0.05, center.x, center.y, viewSize*0.70);
+    g.addColorStop(0, '#d73a3a');
+    g.addColorStop(0.45, '#b71c1c');
+    g.addColorStop(1, '#6d0f0f');
+    ctx.fillStyle = g;
+    ctx.fillRect(0,0,viewSize,viewSize);
+    ctx.fillStyle='rgba(0,0,0,.18)';
+    ctx.fillRect(0,0,viewSize,viewSize);
+  }
+
+  function drawWalls(){
+    // Original clean style (no neon glow, no stacked heavy overlays)
+    const ringColor = (getComputedStyle(document.documentElement).getPropertyValue('--ring').trim() || '#d32f2f');
+    const ringColorBoundary = 'rgba(211,47,47,0.75)';
+    const strokeColor = (getComputedStyle(document.documentElement).getPropertyValue('--ringStroke').trim() || '#a31616');
+
+    ctx.lineCap = 'butt'; // keeps cutout truly open
+    // Main wall pass
+    for (const s of ringSegments){
+      ctx.strokeStyle = (s.isBoundary ? ringColorBoundary : ringColor);
+      ctx.lineWidth = s.thickness;
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.beginPath();
+      ctx.moveTo(s.ax, s.ay);
+      ctx.lineTo(s.bx, s.by);
+      ctx.stroke();
+    }
+    // Thin outline pass (very subtle)
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = strokeColor;
+    ctx.shadowColor = 'transparent';
+    ctx.shadowBlur = 0;
+    for (const s of ringSegments){
+      if(s.isBoundary) continue;
+      ctx.beginPath();
+      ctx.moveTo(s.ax, s.ay);
+      ctx.lineTo(s.bx, s.by);
+      ctx.stroke();
+    }
+  }
+
+  // Rendering helper: rounded triangle path using arcTo (true fillet in the wall path)
+  function roundedTrianglePath(cx, cy, r, cornerR, rot){
+    const pts = [];
+    for(let i=0;i<3;i++){
+      const a = (rot || -Math.PI/2) + i*(TAU/3);
+      pts.push({ x: cx + Math.cos(a)*r, y: cy + Math.sin(a)*r });
+    }
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    ctx.arcTo(pts[1].x, pts[1].y, pts[2].x, pts[2].y, cornerR);
+    ctx.arcTo(pts[2].x, pts[2].y, pts[0].x, pts[0].y, cornerR);
+    ctx.arcTo(pts[0].x, pts[0].y, pts[1].x, pts[1].y, cornerR);
+    ctx.closePath();
+  }
+
+  function drawGoal(){
+    // Triangle HOME button (clean)
+    const triR = goalRadius * 1.08;                 // visual size
+    const triCorner = Math.max(ballRadius*0.9, 10); // rounded corners
+
+        // Inner face + subtle shine
+    const goalGrad = ctx.createRadialGradient(center.x, center.y - triR*0.15, triR*0.15, center.x, center.y, triR*1.05);
+    goalGrad.addColorStop(0, 'rgba(255,255,255,0.85)');
+    goalGrad.addColorStop(0.35, 'rgba(255,245,185,0.95)');
+    goalGrad.addColorStop(1, 'rgba(255,213,74,0.95)');
+    roundedTrianglePath(center.x, center.y, triR, triCorner, -Math.PI/2);
+    ctx.fillStyle = goalGrad;
+    ctx.fill();
+
+    // Label
+    ctx.fillStyle='rgba(0,0,0,.45)';
+    ctx.font='900 12px system-ui';
+    ctx.textAlign='center';
+    ctx.fillText('HOME', center.x, center.y+4);
+  }
+
+  function drawBalls(){
+    for (const b of balls){
+      const grad = ctx.createRadialGradient(b.x - ballRadius*0.35, b.y - ballRadius*0.35, ballRadius*0.2, b.x, b.y, ballRadius);
+      grad.addColorStop(0, '#fff');
+      grad.addColorStop(1, b.color);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, ballRadius, 0, TAU);
+      ctx.fill();
+    }
+  }
+
+  // Game lifecycle
+  let gameStarted = false;
+  let wonOnce = false;
+
+  function initGame(opts = {}){
+    const rect = canvas.getBoundingClientRect();
+    const viewSize = Math.min(rect.width, rect.height);
+
+    const seed = (opts.seed ?? 123);
+    buildTriangleMaze(viewSize, seed);
+    spawnBallsSpread(viewSize, seed);
+
+    wonOnce = false;
+    updateHUD();
+  }
+
+  function updateHUD(){
+    const inside = ballsInGoal();
+    statusBadge.textContent = `🎯 Balls in center: ${inside}/${LEVEL.balls}`;
+  }
+
+  function updatePhysics(){
+    const t = getTilt();
+    const ax = (t.x/35) * tiltStrength;
+    const ay = (t.y/35) * tiltStrength;
+
+    let anyMoving = false;
+
+    for (let s=0; s<stepsPerFrame; s++){
+      for (const b of balls){
+        b.vx += ax/stepsPerFrame;
+        b.vy += ay/stepsPerFrame;
+
+        const sp = Math.hypot(b.vx, b.vy);
+        if (sp > maxSpeed){
+          const k = maxSpeed/sp;
+          b.vx *= k; b.vy *= k;
+        }
+
+        b.x += b.vx/stepsPerFrame;
+        b.y += b.vy/stepsPerFrame;
+
+        const f = Math.pow(friction, 1/stepsPerFrame);
+        b.vx *= f; b.vy *= f;
+
+        for (const seg of ringSegments) resolveBallSegment(b, seg);
+
+        if (Math.abs(b.vx)+Math.abs(b.vy) > 0.12) anyMoving = true;
+      }
+
+      for (let i=0;i<balls.length;i++){
+        for (let j=i+1;j<balls.length;j++) resolveBallBall(balls[i], balls[j]);
+      }
+    }
+
+    // rolling audio
+    if (soundOn){
+      if (anyMoving && !rollingWasPlaying){ safePlay(rollingAudio); rollingWasPlaying=true; }
+      else if (!anyMoving && rollingWasPlaying){ safePause(rollingAudio); rollingAudio.currentTime=0; rollingWasPlaying=false; }
+    }
+
+    const inside = ballsInGoal();
+    statusBadge.textContent = `🎯 Balls in center: ${inside}/${LEVEL.balls}`;
+
+    if (!wonOnce && inside === LEVEL.balls){
+      wonOnce = true;
+      safePlay(winAudio);
+      setTimeout(() => safePlay(clapAudio), 140);
+    }
+  }
+
+  function goHome(){
+    gameStarted = false;
+    startOverlay.classList.remove('hidden');
+    clearAutoTest();
+    safePause(rollingAudio); rollingAudio.currentTime=0; rollingWasPlaying=false;
+  }
+
+  resetBtn.addEventListener('click', () => {
+    initGame({ seed: (Date.now() & 0xffffffff) });
+  });
+
+  homeBtn.addEventListener('click', goHome);
+  // Chamfer tuning without recode
+  const chamferEl = document.getElementById('chamferMult');
+  chamferEl?.addEventListener('input', () => { if(gameStarted) initGame({ soft:true }); });
+
+
+  // tap center = home
+  function pointerXY(evt){
+    const rect = canvas.getBoundingClientRect();
+    const x = (evt.touches ? evt.touches[0].clientX : evt.clientX) - rect.left;
+    const y = (evt.touches ? evt.touches[0].clientY : evt.clientY) - rect.top;
+    return {x,y};
+  }
+
+  function onCanvasTap(evt){
+    const p = pointerXY(evt);
+    const d = Math.hypot(p.x-center.x, p.y-center.y);
+    if (d <= goalRadius){
+      evt.preventDefault();
+      goHome();
+    }
+  }
+  canvas.addEventListener('click', onCanvasTap);
+  canvas.addEventListener('touchstart', onCanvasTap, { passive:false });
+
+  // Auto test (Option 3: deep progress)
+  let testing = false;
+  let testStart = 0;
+  let stuckFrames = 0;
+  let wallFail = false;
+  let deepReached = false;
+
+  function setBanner(kind, text){
+    testBanner.className = 'banner ' + kind;
+    testBanner.textContent = text;
+  }
+
+  function clearAutoTest(){
+    testing = false;
+    overrideTilt = null;
+    testBanner.className = 'banner';
+    testBanner.style.display = 'none';
+  }
+
+  function autoTiltPattern(t){
+    const phase = Math.floor(t) % 12;
+    const mag = 22;
+    if (phase < 3) return { x: 0, y: mag };
+    if (phase < 6) return { x: mag, y: 0 };
+    if (phase < 9) return { x: 0, y: -mag };
+    return { x: -mag, y: 0 };
+  }
+
+  function runAutoTestFrame(){
+    if (!testing) return;
+
+    const now = performance.now();
+    const t = (now - testStart) / 1000;
+
+    overrideTilt = autoTiltPattern(t);
+
+    // stuck check
+    let moving = 0;
+    for (const b of balls){
+      if (Math.abs(b.vx)+Math.abs(b.vy) > 0.08) moving++;
+    }
+    if (moving === 0) stuckFrames++; else stuckFrames = Math.max(0, stuckFrames - 2);
+
+    // wall-cross check
+    for (const b of balls){
+      if (!pointInPoly(b.x, b.y, outerPoly)) wallFail = true;
+    }
+
+    // deep progress check: reach 2nd inner ring (index 2)
+    const deepR = (ringRadii[2] ?? ringRadii[ringRadii.length-1] ?? 99999) - ballRadius*2.2;
+    for (const b of balls){
+      const d = Math.hypot(b.x-center.x, b.y-center.y);
+      if (d < deepR) deepReached = true;
+    }
+
+    // finish
+    if (t >= 20){
+      testing = false;
+      overrideTilt = null;
+
+      const tooStuck = stuckFrames > 180;
+      const passed = (!tooStuck) && (!wallFail) && deepReached;
+
+      if (passed){
+        setBanner('pass', '✅ AUTO TEST PASS (Deep progress reached)');
+      } else {
+        const reason = wallFail ? 'WALL' : (tooStuck ? 'STUCK' : 'NO DEEP');
+        setBanner('fail', `❌ AUTO TEST FAIL (${reason})`);
+      }
+    }
+  }
+
+  function startAutoTestIfRequested(){
+    const params = new URLSearchParams(window.location.search);
+    const wantTest = params.get('test') === '1';
+    if (!wantTest) return;
+
+    // start game automatically
+    startOverlay.classList.add('hidden');
+    gameStarted = true;
+
+    // seed from URL if provided
+    const seed = parseInt(params.get('seed') || '123', 10);
+    initGame({ seed });
+
+    // set state
+    testing = true;
+    testStart = performance.now();
+    stuckFrames = 0;
+    wallFail = false;
+    deepReached = false;
+
+    testBanner.style.display = 'block';
+    setBanner('run', '🧪 AUTO TEST RUNNING (20s)...');
+
+    // unlock audio silently
+    if (soundOn){
+      safePlay(rollingAudio);
+      setTimeout(() => { safePause(rollingAudio); rollingAudio.currentTime=0; rollingWasPlaying=false; }, 120);
+    }
+  }
+
+  // Start button
+  
+  // Live tuning: re-build maze when sliders move (keeps good physics untouched)
+  function softRebuild(){
+    if(!gameStarted) return;
+    initGame({ seed: (Date.now() & 0xffffffff), soft:true });
+  }
+  [chamferMultEl, gapDiamMultEl, wallMultEl, ballMultEl].forEach(el=>{
+    if(!el) return;
+    el.addEventListener('input', () => { softRebuild(); }, { passive:true });
+  });
+
+startBtn.addEventListener('click', async () => {
+    // iOS permission
+    try{
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function'){
+        await DeviceOrientationEvent.requestPermission();
+      }
+    }catch(e){}
+
+    startOverlay.classList.add('hidden');
+    gameStarted = true;
+    initGame({ seed: (Date.now() & 0xffffffff) });
+
+    if (soundOn){
+      safePlay(rollingAudio);
+      setTimeout(() => { safePause(rollingAudio); rollingAudio.currentTime=0; rollingWasPlaying=false; }, 120);
+    }
+  });
+
+  // Main loop
+  function loop(){
+    const rect = canvas.getBoundingClientRect();
+    const viewSize = Math.min(rect.width, rect.height);
+
+    drawBase(viewSize);
+    drawWalls();
+    drawGoal();
+
+    if (gameStarted){
+      runAutoTestFrame();
+      updatePhysics();
+    }
+
+    drawBalls();
+    requestAnimationFrame(loop);
+  }
+
+  // Boot
+  window.addEventListener('resize', () => {
+    resizeCanvasToCSS();
+    if (gameStarted) initGame({ seed: (Date.now() & 0xffffffff) });
+  });
+
+  resizeCanvasToCSS();
+  setupTilt();
+  initGame({ seed: 123 });
+  loop();
+
+  // Auto-test on load (if ?test=1)
+  startAutoTestIfRequested();
+
+})();
+</script>
+</body>
+</html>
